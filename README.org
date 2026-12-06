@@ -1,0 +1,67 @@
+#+title: org-capture-web
+
+A small web app for capturing org-mode entries from templates. Pick a
+template, fill in the form, watch the org preview update, and save the
+entry. Saved entries can be listed, viewed, downloaded as =.org= and
+deleted.
+
+Written in Common Lisp: Hunchentoot serves server-rendered pages
+(cl-who), a little Parenscript drives the live preview, SQLite stores
+submissions, and [[https://github.com/parenworks/organon][organon]] tidies
+the generated org (empty properties, empty priority cookies and missing
+dates are dropped; HTML dates become org timestamps; repeaters such as
+=+1w= go inside the timestamp).
+
+* Running
+
+organon must be findable by ASDF; the Makefile looks for it in
+=../organon=.
+
+#+begin_src sh
+make run            # http://127.0.0.1:3001/
+PORT=8080 make run
+ADDRESS= make run   # listen on all interfaces (there is no login)
+DB=~/org/capture.db make run
+#+end_src
+
+From a REPL:
+
+#+begin_src lisp
+(ql:quickload :org-capture-web)
+(org-capture-web:start :port 3001 :db "org-capture.db")
+(org-capture-web:stop)
+#+end_src
+
+The database uses the same schema as the earlier Node version, so an
+existing =org-capture.db= keeps its submissions. Templates live in
+=src/templates.lisp= and are re-seeded into the database at start-up.
+
+* Template placeholders
+
+- ={{field}}= :: the value of a form field; checkboxes give =X= or a space,
+  =datetime-local= fields become =<2026-12-10 Thu 09:00>=
+- ={{timestamp}}= :: capture time as an inactive org timestamp
+- ={{recur_unit_short}}= :: =d=, =w= or =m= from the =recur_unit= field
+- ={{#recur}}...{{/recur}}= :: kept only when the entry is recurring
+
+* JSON API
+
+| Method | Path                    | Body / result                                  |
+|--------+-------------------------+------------------------------------------------|
+| GET    | /api/templates          | all templates                                  |
+| GET    | /api/templates/KEY      | one template                                   |
+| POST   | /api/render-org         | ={"template_key", "fields"}= → ={"org_text"}=  |
+| GET    | /api/submissions        | submissions, newest first                      |
+| GET    | /api/submissions/ID     | one submission                                 |
+| POST   | /api/submissions        | ={"template_type", "title", "properties", "body", "org_text"}= → ={"id"}= |
+| DELETE | /api/submissions/ID     | ={"ok": true}=                                 |
+
+* Tests
+
+#+begin_src sh
+make test
+#+end_src
+
+* License
+
+MIT
