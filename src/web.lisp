@@ -215,10 +215,15 @@
       (when (and form preview)
         (let ((refresh
                 (lambda ()
-                  (ps:chain (fetch (+ (ps:@ form action) "/preview")
+                  ;; form.action would be the submit buttons named "action".
+                  (ps:chain (fetch (+ (ps:chain form (get-attribute "action")) "/preview")
                                    (ps:create method "POST" body (ps:new (-form-data form))))
-                            (then (lambda (response) (ps:chain response (text))))
-                            (then (lambda (text) (setf (ps:@ preview text-content) text)))))))
+                            (then (lambda (response)
+                                    (when (ps:@ response ok)
+                                      (ps:chain response (text)
+                                                (then (lambda (text)
+                                                        (setf (ps:@ preview text-content)
+                                                              text)))))))))))
           (ps:chain form (add-event-listener
                           "input" (lambda ()
                                     (clear-timeout timer)

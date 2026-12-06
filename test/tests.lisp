@@ -59,6 +59,7 @@
            (org-capture-web:start :port *port* :db db)
            (is (search "Capture Templates" (drakma:http-request (url "/"))))
            (is (search "org-preview" (drakma:http-request (url "/capture/inbox"))))
+           (is (search "getAttribute('action')" (drakma:http-request (url "/app.js"))))
            (is (search "* TODO Hello"
                        (drakma:http-request (url "/capture/inbox/preview") :method :post
                                             :parameters '(("title" . "Hello")))))

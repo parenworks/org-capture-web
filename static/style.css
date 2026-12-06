@@ -413,3 +413,4 @@ html, body {
 a.nav-item, a.template-card { display: block; text-decoration: none; color: inherit; }
 a.btn { display: inline-block; text-decoration: none; }
 .main { flex: 1; min-width: 0; }
+.submission-table a, .submission-table a:visited { color: inherit; }
