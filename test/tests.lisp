@@ -58,6 +58,7 @@
          (progn
            (org-capture-web:start :port *port* :db db)
            (is (search "Capture Templates" (drakma:http-request (url "/"))))
+           (is (eql 0 (search "<!DOCTYPE html>" (drakma:http-request (url "/")))))
            (is (search "org-preview" (drakma:http-request (url "/capture/inbox"))))
            (is (search "getAttribute('action')" (drakma:http-request (url "/app.js"))))
            (is (search "* TODO Hello"
@@ -86,6 +87,26 @@
                                              :external-format :utf-8)))))
              (drakma:http-request (url (format nil "/submissions/~d/delete" id)) :method :post)
              (is (null (org-capture-web:list-submissions))))
-           (is (= 404 (nth-value 1 (drakma:http-request (url "/capture/nope"))))))
+           (is (= 404 (nth-value 1 (drakma:http-request (url "/capture/nope")))))
+           ;; Prefill from the browser extension's query parameters
+           (let ((html (drakma:http-request
+                        (url "/capture/web-link?title=PageTitle&url=https%3A%2F%2Fex.example%2Fp&selection=Chosen+words&popup=1")
+                        :preserve-uri t)))
+             (is (search "PageTitle" html))
+             (is (search "https://ex.example/p" html))
+             (is (search "Chosen words" html))
+             (is (search "name='popup'" html))
+             (is (null (search "sidebar" html))))
+           (let ((html (drakma:http-request
+                        (url "/capture/note?title=T1&url=https%3A%2F%2Fex.example%2Fq&selection=Quote")
+                        :preserve-uri t)))
+             (is (search "[[https://ex.example/q][T1]]" html))
+             (is (search "sidebar" html)))
+           (multiple-value-bind (body status headers uri)
+               (drakma:http-request (url "/capture/inbox") :method :post
+                                    :parameters '(("action" . "save") ("title" . "Pop") ("popup" . "1")))
+             (declare (ignore status headers))
+             (is (search "?popup=1" (puri:render-uri uri nil)))
+             (is (search "window.close()" body))))
       (org-capture-web:stop)
       (uiop:delete-file-if-exists db))))

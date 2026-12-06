@@ -1,0 +1,15 @@
+[Unit]
+Description=org-capture-web (org-mode capture server)
+After=network.target
+
+[Service]
+WorkingDirectory=@DIR@
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=PORT=3001
+Environment=DB=@DIR@/org-capture.db
+ExecStart=/usr/bin/make run
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -36,6 +36,33 @@ The database uses the same schema as the earlier Node version, so an
 existing =org-capture.db= keeps its submissions. Templates live in
 =src/templates.lisp= and are re-seeded into the database at start-up.
 
+* Run it at login
+
+#+begin_src sh
+make install-service      # systemd user service on 127.0.0.1:3001
+systemctl --user status org-capture-web
+journalctl --user -u org-capture-web
+make uninstall-service
+#+end_src
+
+* Browser extension (Vivaldi, Chrome, Brave, Edge)
+
+=extension/= is a Manifest V3 extension. To install it in Vivaldi, open
+=vivaldi://extensions=, turn on /Developer mode/, choose /Load unpacked/
+and pick the =extension= directory.
+
+- Toolbar button or =Alt+Shift+O= :: open the default template (Web
+  Link unless changed) filled with the page title, URL and selected text
+- Right-click → /Capture to Org/ :: pick any template, grouped by
+  category; on a link it captures the link instead of the page
+- Options :: server address, default template, popup window or tab
+
+The capture form takes the same values from its URL, so a bookmarklet
+or script can use it too:
+=/capture/KEY?title=...&url=...&selection=...= (any field name also
+works as a parameter; =popup=1= hides the sidebar). Without a URL field
+the link is added to the first text area as an org link.
+
 * Template placeholders
 
 - ={{field}}= :: the value of a form field; checkboxes give =X= or a space,

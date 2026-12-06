@@ -2,7 +2,8 @@
 
 (in-package #:org-capture-web)
 
-(setf (cl-who:html-mode) :html5)
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (setf (cl-who:html-mode) :html5))
 
 (defparameter +category-labels+
   '(("gtd" . "GTD") ("general" . "General")))
@@ -50,9 +51,49 @@
                    :body (submission-body fields)
                    :org-text (render-org template fields)))
 
+(defun popup-p ()
+  (truthy (hunchentoot:parameter "popup")))
+
+(defun first-empty-field (template fields test)
+  (loop for def in (getf template :fields)
+        for cell = (assoc (getf def :name) fields :test #'string=)
+        when (and (funcall test def) (not (truthy (cdr cell))))
+          return cell))
+
+(defun query-fields (template)
+  "Prefill TEMPLATE's fields from the GET query. Parameters named after a
+field fill it directly; the generic title, url and selection parameters
+(sent by the browser extension) go to the title or subject field, the
+first URL field and the first textarea. Without a URL field the link is
+added to the textarea as an org link."
+  (let ((fields (loop for def in (getf template :fields)
+                      for name = (getf def :name)
+                      for raw = (hunchentoot:get-parameter name)
+                      collect (cons name (if (equal (getf def :type) "checkbox")
+                                             (truthy raw)
+                                             raw))))
+        (title (hunchentoot:get-parameter "title"))
+        (url (hunchentoot:get-parameter "url"))
+        (selection (hunchentoot:get-parameter "selection")))
+    (flet ((put (test value)
+             (let ((cell (and (truthy value) (first-empty-field template fields test))))
+               (when cell (setf (cdr cell) value)))))
+      (unless (find title fields :key #'cdr :test #'equal)
+        (put (lambda (def) (member (getf def :name) '("title" "subject") :test #'string=))
+             title))
+      (unless (or (not (truthy url))
+                  (find url fields :key #'cdr :test #'equal)
+                  (put (lambda (def) (equal (getf def :type) "url")) url))
+        (setf selection (format nil "~@[~a~%~%~][[~a]~@[[~a]~]]"
+                                (and (truthy selection) selection)
+                                url (and (truthy title) title))))
+      (unless (find selection fields :key #'cdr :test #'equal)
+        (put (lambda (def) (equal (getf def :type) "textarea")) selection)))
+    fields))
+
 ;;; --- HTML ---
 
-(defmacro page ((s &key title active template error) &body body)
+(defmacro page ((s &key title active template error popup) &body body)
   `(cl-who:with-html-output-to-string (,s nil :prologue t)
      (:html :lang "en"
       (:head (:meta :charset "utf-8")
@@ -61,6 +102,8 @@
              (:link :rel "stylesheet" :href "/style.css"))
       (:body
        (:div :class "app"
+        (unless ,popup
+         (cl-who:htm
         (:aside :class "sidebar"
          (:div :class "sidebar-header"
           (:h1 "Org Capture")
@@ -75,7 +118,7 @@
              (cl-who:htm
               (:div :class "sidebar-info"
                (:p :class "info-label" "Current Template")
-               (:p :class "info-value" (cl-who:esc (getf tpl :label))))))))
+               (:p :class "info-value" (cl-who:esc (getf tpl :label))))))))))
         (:main :class "main"
          (let ((err ,error))
            (when err
@@ -143,9 +186,12 @@
                     (mapcar (lambda (def) (cons (getf def :name) nil))
                             (getf template :fields))))
         (key (getf template :key)))
-    (page (s :title (getf template :label) :active :templates :template template :error error)
+    (page (s :title (getf template :label) :active :templates :template template :error error
+             :popup (popup-p))
       (:form :class "content form-view" :id "capture-form" :method "post"
              :action (format nil "/capture/~a" (hunchentoot:url-encode key))
+       (when (popup-p)
+         (cl-who:htm (:input :type "hidden" :name "popup" :value "1")))
        (:div :class "form-header"
         (:h2 :class "content-title" (cl-who:esc (getf template :label)))
         (:a :class "btn btn-secondary" :href "/" "← Back"))
@@ -190,7 +236,8 @@
 
 (defun page-submission (sub)
   (let ((href (format nil "/submissions/~d" (getf sub :id))))
-    (page (s :title (format nil "Submission #~d" (getf sub :id)) :active :submissions)
+    (page (s :title (format nil "Submission #~d" (getf sub :id)) :active :submissions
+             :popup (popup-p))
       (:div :class "content"
        (:div :class "form-header"
         (:h2 :class "content-title" (cl-who:fmt "Submission #~d" (getf sub :id)))
@@ -200,7 +247,11 @@
                                (getf sub :title) (getf sub :created-at))))
        (:pre :class "org-preview" (cl-who:esc (getf sub :org-text)))
        (:div :class "form-footer"
-        (:a :class "btn btn-primary" :href (format nil "~a.org" href) "Download .org")
+        (when (popup-p)
+          (cl-who:htm (:button :class "btn btn-primary" :type "button" :onclick "window.close()"
+                               "Saved - Close")
+                      " "))
+        (:a :class "btn btn-secondary" :href (format nil "~a.org" href) "Download .org")
         " "
         (:form :method "post" :action (format nil "~a/delete" href) :style "display:inline"
                (:button :class "btn btn-danger" :type "submit" "Delete")))))))
@@ -292,7 +343,7 @@
     (on :get "^/app\\.js$" () (text-reply *app-js* "text/javascript"))
     (on :get "^/capture/([^/]+)$" (key)
       (let ((tpl (find-template key)))
-        (if tpl (page-capture tpl) (not-found))))
+        (if tpl (page-capture tpl :fields (query-fields tpl)) (not-found))))
     (on :post "^/capture/([^/]+)/preview$" (key)
       (let ((tpl (find-template key)))
         (if tpl (text-reply (render-org tpl (form-fields tpl))) (not-found))))
@@ -308,7 +359,8 @@
                                        :error (format nil "Required: ~{~a~^, ~}" missing)))
                     ((equal (hunchentoot:post-parameter "action") "save")
                      (hunchentoot:redirect
-                      (format nil "/submissions/~d" (store-submission tpl fields))
+                      (format nil "/submissions/~d~:[~;?popup=1~]"
+                              (store-submission tpl fields) (popup-p))
                       :code hunchentoot:+http-see-other+))
                     (t (page-capture tpl :fields fields)))))))
     (on :get "^/submissions$" () (page-submissions))

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Org Capture options</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; margin: 24px; max-width: 520px; }
+    label { display: block; margin: 14px 0 4px; font-weight: 600; }
+    input[type=text], select { width: 100%; padding: 6px; box-sizing: border-box; }
+    .row { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+    #status { margin-left: 8px; color: #555; }
+  </style>
+</head>
+<body>
+  <h1>Org Capture</h1>
+  <label for="server">org-capture-web address</label>
+  <input type="text" id="server">
+  <label for="template">Default template (toolbar button and Alt+Shift+O)</label>
+  <select id="template"></select>
+  <div class="row">
+    <input type="checkbox" id="popup">
+    <span>Open the form in a small popup window instead of a tab</span>
+  </div>
+  <div class="row">
+    <button id="save">Save</button>
+    <button id="test">Test connection</button>
+    <span id="status"></span>
+  </div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
