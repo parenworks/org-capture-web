@@ -363,7 +363,7 @@ after it changes."
     (:div :class "content" (:p :class "empty-state" "Not found."))))
 
 (defparameter +close-popup-js+
-  "window.close(); setTimeout(function () { location.href = '/close'; }, 150);"
+  "window.close(); setTimeout(function () { location.href = \"/close\"; }, 150);"
   "Close a capture popup. Firefox won't let a page close a window the
 extension opened, so it falls back to /close, which the extension closes.")
 
