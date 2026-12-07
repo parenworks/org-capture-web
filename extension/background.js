@@ -1,6 +1,7 @@
-// Org Capture: toolbar button, Alt+Shift+O and a right-click menu that
-// open org-capture-web's form pre-filled with the page title, URL and
-// selected text.
+// Org Capture: a toolbar menu, Alt+Shift+O (selection) and Alt+Shift+K
+// (whole page), and a right-click menu. Each opens org-capture-web's form
+// pre-filled with the page title, URL and selected text or the page
+// converted to org.
 
 import { getSettings, serverUrl, CATEGORY_LABELS } from "./settings.js";
 
@@ -79,9 +80,31 @@ async function capturePage(tab, linkUrl) {
   }
 }
 
-chrome.action.onClicked.addListener(async (tab) => {
-  if ((await getSettings()).toolbarPage) return capturePage(tab);
-  capture({ title: tab.title, url: tab.url, selection: await selectionIn(tab), tab });
+async function captureSelection(tab, template) {
+  capture({ title: tab.title, url: tab.url, selection: await selectionIn(tab), template, tab });
+}
+
+async function activeTab() {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  return tab;
+}
+
+chrome.commands.onCommand.addListener(async (command, tab) => {
+  tab = tab || (await activeTab());
+  if (!tab) return;
+  if (command === "capture-page") capturePage(tab);
+  else if (command === "capture-selection") captureSelection(tab);
+});
+
+// Messages from the toolbar popup (popup.html).
+chrome.runtime.onMessage.addListener((message, _sender, reply) => {
+  (async () => {
+    const tab = await activeTab();
+    if (tab && message.type === "page") await capturePage(tab);
+    else if (tab && message.type === "selection") await captureSelection(tab, message.template);
+    reply({ ok: Boolean(tab) });
+  })();
+  return true;
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { margin: 0; width: 280px; padding: 14px; font: 13px system-ui, sans-serif;
+           background: #1e1e2e; color: #cdd6f4; }
+    h1 { font-size: 14px; margin: 0 0 12px; }
+    button { width: 100%; padding: 9px 10px; margin: 0 0 8px; border: 1px solid #45475a;
+             border-radius: 6px; background: #313244; color: inherit; font: inherit;
+             text-align: left; cursor: pointer; }
+    button:hover { background: #45475a; }
+    button.primary { background: #89b4fa; color: #11111b; border-color: #89b4fa; }
+    kbd { float: right; opacity: .7; font-size: 11px; }
+    select { width: 100%; padding: 6px; margin: 0 0 10px; background: #181825; color: inherit;
+             border: 1px solid #45475a; border-radius: 6px; }
+    label { display: block; font-size: 11px; opacity: .8; margin-bottom: 4px; }
+    #status { font-size: 11px; opacity: .8; min-height: 1em; }
+    a { color: #89b4fa; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <h1>Org Capture</h1>
+  <button id="page" class="primary">Capture whole page <kbd>Alt+Shift+K</kbd></button>
+  <label for="template">Selection or link, using template</label>
+  <select id="template"></select>
+  <button id="selection">Capture selection <kbd>Alt+Shift+O</kbd></button>
+  <div id="status"></div>
+  <a href="#" id="options">Options</a>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

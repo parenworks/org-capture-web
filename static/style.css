@@ -412,5 +412,8 @@ html, body {
 /* Links styled as the original Elm app's clickable divs */
 a.nav-item, a.template-card { display: block; text-decoration: none; color: inherit; }
 a.btn { display: inline-block; text-decoration: none; }
-.main { flex: 1; min-width: 0; }
+.main { flex: 1; min-width: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+.main > .content { min-height: 0; }
+.form-preview { position: sticky; top: 0; align-self: flex-start; max-height: calc(100vh - 160px); }
+.org-preview { min-height: 0; overflow: auto; }
 .submission-table a, .submission-table a:visited { color: inherit; }

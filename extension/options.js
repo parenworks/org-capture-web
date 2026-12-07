@@ -21,7 +21,6 @@ async function init() {
   const settings = await getSettings();
   $("server").value = settings.server;
   $("popup").checked = settings.popup;
-  $("toolbarPage").checked = settings.toolbarPage;
   await loadTemplates(settings, settings.template);
 }
 
@@ -30,7 +29,6 @@ $("save").addEventListener("click", async () => {
     server: $("server").value.trim() || DEFAULTS.server,
     template: $("template").value || DEFAULTS.template,
     popup: $("popup").checked,
-    toolbarPage: $("toolbarPage").checked,
   });
   status("Saved.");
 });

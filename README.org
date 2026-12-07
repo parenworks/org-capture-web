@@ -51,17 +51,21 @@ make uninstall-service
 =vivaldi://extensions=, turn on /Developer mode/, choose /Load unpacked/
 and pick the =extension= directory.
 
-- Toolbar button or =Alt+Shift+O= :: open the default template (Web
-  Link unless changed) filled with the page title, URL and selected text
+- Toolbar button :: a small menu: /Capture whole page/, or /Capture
+  selection/ with a template picker
+- =Alt+Shift+O= :: capture the selection (or just the link) with the
+  default template (Web Link unless changed)
+- =Alt+Shift+K= :: capture the whole page as org
 - Right-click → /Capture to Org/ :: pick any template, grouped by
-  category; on a link it captures the link instead of the page
-- Right-click → /Capture to Org/ → /Whole page as Org/ :: send the page
-  to the app, which picks out the main article and converts it to org
-  (headings, paragraphs, nested lists, links, images, code, quotes,
-  tables) in the /Web Page (full content)/ template, much like
-  org-web-tools. On a link it captures the linked page instead.
-- Options :: server address, default template, popup window or tab, and
-  whether the toolbar button captures the whole page
+  category, or /Whole page as Org/; on a link it captures the link or
+  the linked page instead
+- Options :: server address, default template, popup window or tab.
+  Change the shortcuts at =vivaldi://extensions/shortcuts=.
+
+/Whole page/ sends the page to the app, which picks out the main
+article and converts it to org (headings, paragraphs, nested lists,
+links, images, code, quotes, tables) in the /Web Page (full content)/
+template, much like org-web-tools.
 
 The capture form takes the same values from its URL, so a bookmarklet
 or script can use it too:

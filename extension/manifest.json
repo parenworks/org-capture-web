@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Org Capture",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Capture the current page, link or selection into org-capture-web.",
   "permissions": [
     "contextMenus",
@@ -23,7 +23,8 @@
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
-    }
+    },
+    "default_popup": "popup.html"
   },
   "icons": {
     "16": "icons/icon16.png",
@@ -32,10 +33,17 @@
   },
   "options_page": "options.html",
   "commands": {
-    "_execute_action": {
+    "capture-selection": {
       "suggested_key": {
         "default": "Alt+Shift+O"
-      }
+      },
+      "description": "Capture the selection or page link with the default template"
+    },
+    "capture-page": {
+      "suggested_key": {
+        "default": "Alt+Shift+K"
+      },
+      "description": "Capture the whole page as org"
     }
   }
 }
