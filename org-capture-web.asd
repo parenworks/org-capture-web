@@ -6,7 +6,8 @@
   :license "MIT"
   :description "Web form for capturing org-mode entries from templates"
   :depends-on ("organon" "hunchentoot" "cl-who" "parenscript" "sqlite"
-               "yason" "cl-ppcre" "bordeaux-threads")
+               "yason" "cl-ppcre" "bordeaux-threads"
+               "plump" "drakma" "puri" "flexi-streams")
   :serial t
   :components ((:module "src"
                 :serial t
@@ -14,6 +15,7 @@
                              (:file "templates")
                              (:file "render")
                              (:file "db")
+                             (:file "page")
                              (:file "web"))))
   :in-order-to ((test-op (test-op "org-capture-web/test"))))
 

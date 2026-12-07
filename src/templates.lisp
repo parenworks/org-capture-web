@@ -213,4 +213,21 @@ DEADLINE: {{deadline}}{{#recur}} +{{recur_interval}}{{recur_unit_short}}{{/recur
      :org-template "* {{time}} - {{subject}} :meetings:
 
 {{notes}}
+")
+    (:key "web-page"
+     :label "Web Page (full content)"
+     :category "general"
+     :description "Capture a whole web page as org, like org-web-tools"
+     :fields ((:name "title" :label "Title" :type "text" :required t)
+              (:name "url" :label "URL" :type "url" :required t)
+              (:name "notes" :label "Notes" :type "textarea")
+              (:name "content" :label "Page content (org)" :type "textarea"))
+     :org-template "* {{title}} :web:
+:PROPERTIES:
+:URL: {{url}}
+:CAPTURED: {{timestamp}}
+:END:
+{{notes}}
+
+{{content}}
 ")))

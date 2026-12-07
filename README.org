@@ -55,12 +55,21 @@ and pick the =extension= directory.
   Link unless changed) filled with the page title, URL and selected text
 - Right-click → /Capture to Org/ :: pick any template, grouped by
   category; on a link it captures the link instead of the page
-- Options :: server address, default template, popup window or tab
+- Right-click → /Capture to Org/ → /Whole page as Org/ :: send the page
+  to the app, which picks out the main article and converts it to org
+  (headings, paragraphs, nested lists, links, images, code, quotes,
+  tables) in the /Web Page (full content)/ template, much like
+  org-web-tools. On a link it captures the linked page instead.
+- Options :: server address, default template, popup window or tab, and
+  whether the toolbar button captures the whole page
 
 The capture form takes the same values from its URL, so a bookmarklet
 or script can use it too:
 =/capture/KEY?title=...&url=...&selection=...= (any field name also
-works as a parameter; =popup=1= hides the sidebar). Without a URL field
+works as a parameter; =popup=1= hides the sidebar).
+=/capture/web-page?fetch=1&url=...= downloads and converts a page
+server-side; =POST /api/page= with ={"url", "title", "html"}= converts
+HTML you already have and returns a =capture_url=. Without a URL field
 the link is added to the first text area as an org link.
 
 * Template placeholders

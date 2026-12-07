@@ -65,16 +65,31 @@
 field fill it directly; the generic title, url and selection parameters
 (sent by the browser extension) go to the title or subject field, the
 first URL field and the first textarea. Without a URL field the link is
-added to the textarea as an org link."
+added to the textarea as an org link. draft=ID (from POST /api/page) or
+fetch=1 (download url) puts the page converted to org into the content
+field."
   (let ((fields (loop for def in (getf template :fields)
                       for name = (getf def :name)
                       for raw = (hunchentoot:get-parameter name)
                       collect (cons name (if (equal (getf def :type) "checkbox")
                                              (truthy raw)
                                              raw))))
+        (draft (let ((id (hunchentoot:get-parameter "draft"))) (and id (find-draft id))))
         (title (hunchentoot:get-parameter "title"))
         (url (hunchentoot:get-parameter "url"))
-        (selection (hunchentoot:get-parameter "selection")))
+        (selection (hunchentoot:get-parameter "selection"))
+        (page-org nil))
+    (when draft
+      (setf title (or title (getf draft :title))
+            url (or url (getf draft :url))
+            page-org (getf draft :org)))
+    (when (and (null page-org) (truthy (hunchentoot:get-parameter "fetch")) (truthy url))
+      (handler-case
+          (let ((html (fetch-page url)))
+            (setf page-org (html->org html :url url)
+                  title (or title (page-title (plump:parse html)))))
+        (error (e)
+          (setf page-org (format nil "# Could not fetch ~a: ~a" url e)))))
     (flet ((put (test value)
              (let ((cell (and (truthy value) (first-empty-field template fields test))))
                (when cell (setf (cdr cell) value)))))
@@ -88,7 +103,10 @@ added to the textarea as an org link."
                                 (and (truthy selection) selection)
                                 url (and (truthy title) title))))
       (unless (find selection fields :key #'cdr :test #'equal)
-        (put (lambda (def) (equal (getf def :type) "textarea")) selection)))
+        (put (lambda (def) (equal (getf def :type) "textarea")) selection))
+      (when page-org
+        (or (put (lambda (def) (equal (getf def :name) "content")) page-org)
+            (put (lambda (def) (equal (getf def :type) "textarea")) page-org))))
     fields))
 
 ;;; --- HTML ---
@@ -414,6 +432,17 @@ added to the textarea as an org link."
     (on :delete "^/api/submissions/(\\d+)$" ((#'parse-integer id))
       (delete-submission id)
       (json-reply (obj "ok" 'yason:true)))
+    (on :post "^/api/page$" ()
+      (let* ((in (request-json))
+             (html (gethash "html" in)))
+        (if (not (stringp html))
+            (json-reply (obj "error" "html required") 400)
+            (let ((id (store-page-draft :url (gethash "url" in)
+                                        :title (gethash "title" in)
+                                        :html html)))
+              (json-reply (obj "draft" id
+                               "capture_url" (format nil "/capture/~a?draft=~a"
+                                                     (gethash "template" in "web-page") id)))))))
     (on :post "^/api/render-org$" ()
       (let* ((in (request-json))
              (tpl (find-template (gethash "template_key" in ""))))

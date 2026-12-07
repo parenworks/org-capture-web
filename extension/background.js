@@ -18,6 +18,17 @@ async function selectionIn(tab) {
   }
 }
 
+async function openForm(path, tab) {
+  const settings = await getSettings();
+  const target = new URL(serverUrl(settings, path));
+  if (settings.popup) {
+    target.searchParams.set("popup", "1");
+    chrome.windows.create({ url: target.href, type: "popup", width: 980, height: 780 });
+  } else {
+    chrome.tabs.create({ url: target.href, index: tab ? tab.index + 1 : undefined });
+  }
+}
+
 async function capture({ title, url, selection, template, tab }) {
   const settings = await getSettings();
   const params = new URLSearchParams({
@@ -25,19 +36,51 @@ async function capture({ title, url, selection, template, tab }) {
     url: url || "",
     selection: selection || "",
   });
-  if (settings.popup) params.set("popup", "1");
-  const target = serverUrl(
-    settings,
-    `/capture/${encodeURIComponent(template || settings.template)}?${params}`
-  );
-  if (settings.popup) {
-    chrome.windows.create({ url: target, type: "popup", width: 980, height: 780 });
+  openForm(`/capture/${encodeURIComponent(template || settings.template)}?${params}`, tab);
+}
+
+async function pageHtml(tab) {
+  const [result] = await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: () => ({
+      html: document.documentElement.outerHTML,
+      title: document.title,
+      url: location.href,
+    }),
+  });
+  return result.result;
+}
+
+// Send the page as it is now rendered; the server picks out the main
+// content and converts it to org. If the page can't be read (browser
+// pages, the web store), the server fetches the URL itself.
+async function capturePage(tab, linkUrl) {
+  const settings = await getSettings();
+  let page = null;
+  if (!linkUrl) {
+    try {
+      page = await pageHtml(tab);
+    } catch {
+      page = null;
+    }
+  }
+  if (page) {
+    const response = await fetch(serverUrl(settings, "/api/page"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(page),
+    });
+    const { capture_url } = await response.json();
+    openForm(capture_url, tab);
   } else {
-    chrome.tabs.create({ url: target, index: tab ? tab.index + 1 : undefined });
+    const params = new URLSearchParams({ fetch: "1", url: linkUrl || tab.url || "" });
+    if (!linkUrl && tab.title) params.set("title", tab.title);
+    openForm(`/capture/web-page?${params}`, tab);
   }
 }
 
 chrome.action.onClicked.addListener(async (tab) => {
+  if ((await getSettings()).toolbarPage) return capturePage(tab);
   capture({ title: tab.title, url: tab.url, selection: await selectionIn(tab), tab });
 });
 
@@ -45,6 +88,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   const id = String(info.menuItemId);
   const template = id.startsWith("tpl:") ? id.slice(4) : undefined;
   if (id === "refresh") return rebuildMenus();
+  if (id === "page") return capturePage(tab, info.linkUrl);
   capture({
     title: info.linkUrl ? info.selectionText || tab?.title : tab?.title,
     url: info.linkUrl || info.pageUrl || tab?.url,
@@ -59,6 +103,7 @@ async function buildMenus() {
   const add = (props) => chrome.contextMenus.create({ contexts: CONTEXTS, ...props });
   add({ id: "capture", title: "Capture to Org" });
   add({ id: "default", parentId: "capture", title: "Default template" });
+  add({ id: "page", parentId: "capture", title: "Whole page as Org" });
   const settings = await getSettings();
   try {
     const response = await fetch(serverUrl(settings, "/api/templates"));

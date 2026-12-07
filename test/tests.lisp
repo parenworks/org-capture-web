@@ -48,6 +48,42 @@
                      "deadline" "2026-12-10" "recur_interval" "2")))
     (is (search "DEADLINE: <2026-12-10 Thu>" org))))
 
+(defparameter *sample-page*
+  "<html><head><title>Sample Post</title></head><body>
+<nav><a href='/'>Home</a> <a href='/about'>About</a></nav>
+<article><h1>Big Title</h1>
+<p>Intro with <b>bold</b>, <em>it</em>, <code>x=1</code> and a <a href='/rel/page'>link</a> &amp; &lt;tag&gt;.</p>
+<h2>Section</h2><ul><li>One<ul><li>Nested</li></ul></li><li><input type=checkbox checked> Two</li></ul>
+<pre><code class='language-lisp'>(defun f ()
+* star line
+  1)</code></pre>
+<blockquote><p>Quoted.</p></blockquote>
+<table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2|3</td></tr></table>
+<p>Enough filler text to make this article clearly the main content of the page, well over the two hundred character threshold that the extractor uses for articles.</p>
+<script>alert(1)</script></article><footer>Footer text</footer></body></html>")
+
+(test html->org
+  (let ((org (org-capture-web::html->org *sample-page* :url "https://ex.example/blog/post")))
+    (is (search "** Big Title" org))
+    (is (search "*** Section" org))
+    (is (search "Intro with *bold*, /it/, ~x=1~ and a [[https://ex.example/rel/page][link]] & <tag>." org))
+    (is (search (format nil "- One~%  - Nested~%- [X] Two") org))
+    (is (search (format nil "#+begin_src lisp~%(defun f ()~%,* star line") org))
+    (is (search (format nil "#+begin_quote~%Quoted.~%#+end_quote") org))
+    (is (search "| 1 | 2\\vert{}3 |" org))
+    (is (null (search "Home" org)))
+    (is (null (search "Footer" org)))
+    (is (null (search "alert" org)))
+    (let ((doc (organon:parse-org org)))
+      (is (= 2 (length (organon:find-headlines doc))))
+      (is (= 1 (length (organon:find-code-blocks doc)))))))
+
+(test main-content-without-article
+  (let ((org (org-capture-web::html->org
+              "<body><div id='menu'><p>Menu</p></div><div id='post'><p>First paragraph of the post.</p><p>Second paragraph of the post.</p></div></body>")))
+    (is (search "First paragraph" org))
+    (is (null (search "Menu" org)))))
+
 (defvar *port* 43117)
 
 (defun url (path) (format nil "http://127.0.0.1:~d~a" *port* path))
@@ -82,12 +118,28 @@
                                                             :content "{\"template_key\":\"inbox\",\"fields\":{\"title\":\"Api\"}}")
                                        :external-format :utf-8))))
                (is (search "* TODO Api" (gethash "org_text" json))))
-             (is (= 41 (length (yason:parse (flexi-streams:octets-to-string
+             (is (= 14 (length (yason:parse (flexi-streams:octets-to-string
                                              (drakma:http-request (url "/api/templates"))
                                              :external-format :utf-8)))))
              (drakma:http-request (url (format nil "/submissions/~d/delete" id)) :method :post)
              (is (null (org-capture-web:list-submissions))))
            (is (= 404 (nth-value 1 (drakma:http-request (url "/capture/nope")))))
+           ;; Whole-page capture from the extension
+           (let* ((reply (yason:parse (flexi-streams:octets-to-string
+                                       (drakma:http-request
+                                        (url "/api/page") :method :post
+                                        :content-type "application/json"
+                                        :external-format-out :utf-8
+                                        :content (org-capture-web::to-json
+                                                  (org-capture-web::obj
+                                                   "url" "https://ex.example/blog/post"
+                                                   "title" "" "html" *sample-page*)))
+                                       :external-format :utf-8)))
+                  (html (drakma:http-request (url (format nil "~a&popup=1" (gethash "capture_url" reply))))))
+             (is (search "/capture/web-page?draft=" (gethash "capture_url" reply)))
+             (is (search "value='Sample Post'" html))
+             (is (search "** Big Title" html))
+             (is (search "[[https://ex.example/rel/page][link]]" html)))
            ;; Prefill from the browser extension's query parameters
            (let ((html (drakma:http-request
                         (url "/capture/web-link?title=PageTitle&url=https%3A%2F%2Fex.example%2Fp&selection=Chosen+words&popup=1")
