@@ -220,7 +220,7 @@ after it changes."
         (:h2 :class "content-title" (cl-who:esc (getf template :label)))
         (if (popup-p)
             (cl-who:htm (:button :class "btn btn-secondary" :type "button"
-                                 :onclick "window.close()" "Cancel"))
+                                 :onclick +close-popup-js+ "Cancel"))
             (cl-who:htm (:a :class "btn btn-secondary" :href "/" "← Back"))))
        (:p :class "form-description" (cl-who:esc (getf template :description)))
        (:div :class "form-body"
@@ -234,7 +234,7 @@ after it changes."
        (:div :class "form-footer"
         (when (popup-p)
           (cl-who:htm (:button :class "btn btn-secondary" :type "button"
-                               :onclick "window.close()" "Cancel")
+                               :onclick +close-popup-js+ "Cancel")
                       " "))
         (:button :class "btn btn-secondary" :type "submit" :name "action" :value "preview"
                  "Preview")
@@ -279,7 +279,7 @@ after it changes."
        (:pre :class "org-preview" (cl-who:esc (getf sub :org-text)))
        (:div :class "form-footer"
         (when (popup-p)
-          (cl-who:htm (:button :class "btn btn-primary" :type "button" :onclick "window.close()"
+          (cl-who:htm (:button :class "btn btn-primary" :type "button" :onclick +close-popup-js+
                                "Saved - Close")
                       " "))
         (:a :class "btn btn-secondary" :href (format nil "~a.org" href) "Download .org")
@@ -362,6 +362,11 @@ after it changes."
   (page (s :title "Not found")
     (:div :class "content" (:p :class "empty-state" "Not found."))))
 
+(defparameter +close-popup-js+
+  "window.close(); setTimeout(function () { location.href = '/close'; }, 150);"
+  "Close a capture popup. Firefox won't let a page close a window the
+extension opened, so it falls back to /close, which the extension closes.")
+
 ;;; --- Routing ---
 
 (defun route (method path)
@@ -371,6 +376,9 @@ after it changes."
                   (cl-ppcre:register-groups-bind ,vars (,regex path)
                     (return-from route (progn ,@body))))))
     (on :get "^/$" () (page-templates))
+    (on :get "^/close$" ()
+      (text-reply "<!doctype html><title>Closed</title><p>You can close this window.</p>"
+                  "text/html"))
     (on :get "^/app\\.js$" () (text-reply *app-js* "text/javascript"))
     (on :get "^/capture/([^/]+)$" (key)
       (let ((tpl (find-template key)))

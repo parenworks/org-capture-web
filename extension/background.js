@@ -158,3 +158,11 @@ function rebuildMenus() {
 chrome.runtime.onInstalled.addListener(rebuildMenus);
 chrome.runtime.onStartup.addListener(rebuildMenus);
 chrome.storage.onChanged.addListener(rebuildMenus);
+
+// Firefox does not let a page close a window the extension opened, so the
+// app's Cancel and Close buttons fall back to /close; close that tab here.
+chrome.tabs.onUpdated.addListener(async (tabId, change) => {
+  if (!change.url) return;
+  const settings = await getSettings();
+  if (change.url.startsWith(serverUrl(settings, "/close"))) chrome.tabs.remove(tabId);
+});
