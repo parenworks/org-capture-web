@@ -109,6 +109,12 @@ field."
             (put (lambda (def) (equal (getf def :type) "textarea")) page-org))))
     fields))
 
+(defun stylesheet-url ()
+  "Link to style.css with its modification time, so browsers reload it
+after it changes."
+  (let ((file (asdf:system-relative-pathname "org-capture-web" "static/style.css")))
+    (format nil "/style.css?v=~d" (or (ignore-errors (file-write-date file)) 0))))
+
 ;;; --- HTML ---
 
 (defmacro page ((s &key title active template error popup) &body body)
@@ -117,7 +123,7 @@ field."
       (:head (:meta :charset "utf-8")
              (:meta :name "viewport" :content "width=device-width, initial-scale=1.0")
              (:title (cl-who:esc (format nil "~@[~a - ~]Org Capture" ,title)))
-             (:link :rel "stylesheet" :href "/style.css"))
+             (:link :rel "stylesheet" :href (stylesheet-url)))
       (:body
        (:div :class "app"
         (unless ,popup
