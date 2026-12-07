@@ -14,8 +14,9 @@ dates are dropped; HTML dates become org timestamps; repeaters such as
 
 * Running
 
-organon must be findable by ASDF; the Makefile looks for it in
-=../organon=.
+organon and [[https://github.com/fade/parsector][parsector]] (which organon
+uses) must be findable by ASDF; the Makefile looks for them in
+=../organon= and =../parsector=.
 
 #+begin_src sh
 make run            # http://127.0.0.1:3001/

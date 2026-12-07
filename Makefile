@@ -3,7 +3,8 @@
 SBCL := sbcl
 QL := --eval '(load (merge-pathnames "quicklisp/setup.lisp" (user-homedir-pathname)))' \
       --eval '(push (uiop:getcwd) asdf:*central-registry*)' \
-      --eval '(push (merge-pathnames "../organon/" (uiop:getcwd)) asdf:*central-registry*)'
+      --eval '(push (merge-pathnames "../organon/" (uiop:getcwd)) asdf:*central-registry*)' \
+      --eval '(push (merge-pathnames "../parsector/" (uiop:getcwd)) asdf:*central-registry*)'
 
 .PHONY: run test install-service uninstall-service clean
 
