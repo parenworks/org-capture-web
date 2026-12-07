@@ -46,11 +46,21 @@ journalctl --user -u org-capture-web
 make uninstall-service
 #+end_src
 
-* Browser extension (Vivaldi, Chrome, Brave, Edge)
+* Browser extension (Vivaldi, Chrome, Brave, Edge, Firefox)
 
-=extension/= is a Manifest V3 extension. To install it in Vivaldi, open
-=vivaldi://extensions=, turn on /Developer mode/, choose /Load unpacked/
-and pick the =extension= directory.
+=extension/= is a Manifest V3 extension; the same directory works in
+Chromium browsers and in Firefox 128 or later.
+
+- Vivaldi/Chrome :: open =vivaldi://extensions= (or =chrome://extensions=),
+  turn on /Developer mode/, choose /Load unpacked/ and pick the
+  =extension= directory.
+- Firefox :: open =about:debugging#/runtime/this-firefox=, choose /Load
+  Temporary Add-on/ and pick =extension/manifest.json=. Temporary
+  add-ons are removed when Firefox restarts; to keep it installed, sign
+  it as an unlisted add-on with =web-ext sign --channel=unlisted= (needs
+  a free addons.mozilla.org API key) and install the resulting =.xpi=.
+  If captures come back empty, allow /Access your data for all websites/
+  under the add-on's /Permissions/ tab in =about:addons=.
 
 - Toolbar button :: a small menu: /Capture whole page/, or /Capture
   selection/ with a template picker
@@ -61,7 +71,8 @@ and pick the =extension= directory.
   category, or /Whole page as Org/; on a link it captures the link or
   the linked page instead
 - Options :: server address, default template, popup window or tab.
-  Change the shortcuts at =vivaldi://extensions/shortcuts=.
+  Change the shortcuts at =vivaldi://extensions/shortcuts=, or in
+  Firefox under =about:addons= → gear menu → /Manage Extension Shortcuts/.
 
 /Whole page/ sends the page to the app, which picks out the main
 article and converts it to org (headings, paragraphs, nested lists,
