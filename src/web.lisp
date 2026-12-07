@@ -194,7 +194,10 @@ added to the textarea as an org link."
          (cl-who:htm (:input :type "hidden" :name "popup" :value "1")))
        (:div :class "form-header"
         (:h2 :class "content-title" (cl-who:esc (getf template :label)))
-        (:a :class "btn btn-secondary" :href "/" "← Back"))
+        (if (popup-p)
+            (cl-who:htm (:button :class "btn btn-secondary" :type "button"
+                                 :onclick "window.close()" "Cancel"))
+            (cl-who:htm (:a :class "btn btn-secondary" :href "/" "← Back"))))
        (:p :class "form-description" (cl-who:esc (getf template :description)))
        (:div :class "form-body"
         (:div :class "form-fields"
@@ -205,6 +208,10 @@ added to the textarea as an org link."
          (:pre :class "org-preview" :id "org-preview"
                (cl-who:esc (render-org template fields)))))
        (:div :class "form-footer"
+        (when (popup-p)
+          (cl-who:htm (:button :class "btn btn-secondary" :type "button"
+                               :onclick "window.close()" "Cancel")
+                      " "))
         (:button :class "btn btn-secondary" :type "submit" :name "action" :value "preview"
                  "Preview")
         " "

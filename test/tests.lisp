@@ -96,7 +96,8 @@
              (is (search "https://ex.example/p" html))
              (is (search "Chosen words" html))
              (is (search "name='popup'" html))
-             (is (null (search "sidebar" html))))
+             (is (null (search "sidebar" html)))
+             (is (search ">Cancel<" html)))
            (let ((html (drakma:http-request
                         (url "/capture/note?title=T1&url=https%3A%2F%2Fex.example%2Fq&selection=Quote")
                         :preserve-uri t)))

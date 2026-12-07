@@ -1,17 +1,17 @@
 {
   "manifest_version": 3,
   "name": "Org Capture",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Capture the current page, link or selection into org-capture-web.",
   "permissions": [
     "contextMenus",
     "storage",
     "activeTab",
-    "scripting"
+    "scripting",
+    "tabs"
   ],
   "host_permissions": [
-    "http://127.0.0.1/*",
-    "http://localhost/*"
+    "<all_urls>"
   ],
   "background": {
     "service_worker": "background.js",
