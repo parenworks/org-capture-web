@@ -1,0 +1,330 @@
+#+title: Installing org-capture-web and the Org Capture extension
+#+author: Glenn Thompson
+#+options: toc:2 num:nil
+
+* What you are installing
+
+| Part            | What it is                                                         | Repo                                                                     |
+|-----------------+--------------------------------------------------------------------+--------------------------------------------------------------------------|
+| parsector       | Fade's parser combinator library, used by organon                  | https://github.com/glenneth1/parsector (branch =perf/direct-style-core=) |
+| organon         | Common Lisp org-mode parser and writer                             | https://github.com/parenworks/organon                                    |
+| org-capture-web | The capture app: web form, org preview, SQLite store, page capture | https://github.com/parenworks/org-capture-web                            |
+| Extension       | Browser extension in =org-capture-web/extension=                   | (same repo)                                                              |
+
+The app runs on your machine at http://127.0.0.1:3001. The extension sends
+the page title, URL, selection or whole page to it. The extension does
+nothing unless the app is running.
+
+The three repos must sit side by side, because the Makefile looks for
+=../organon= and =../parsector=:
+
+#+begin_example
+~/SourceCode/
+├── parsector/
+├── organon/
+└── org-capture-web/
+#+end_example
+
+You can also use Fade's own parsector (https://github.com/fade/parsector,
+=main=). It works, but large org files parse about 2.5× more slowly. organon
+detects which one it has.
+
+* Choosing a setup
+
+- One app per machine :: Each machine runs its own app and has its own
+  =org-capture.db=. Captures are not shared between machines. Follow
+  [[*Linux][Linux]] or [[*Windows (with WSL)][Windows (with WSL)]], then
+  [[*The browser extension][The browser extension]].
+- One shared app :: One always-on machine runs the app, and the others only
+  install the extension. All captures go into one database. See
+  [[*One shared server for all machines][One shared server]].
+
+* Linux
+
+** 1. Install the system packages
+
+Debian / Ubuntu:
+#+begin_src sh
+sudo apt update
+sudo apt install sbcl git make curl libsqlite3-dev libssl-dev
+#+end_src
+
+Fedora:
+#+begin_src sh
+sudo dnf install sbcl git make curl sqlite-devel openssl-devel
+#+end_src
+
+Arch:
+#+begin_src sh
+sudo pacman -S sbcl git make curl sqlite openssl
+#+end_src
+
+The app needs SQLite to store captures and OpenSSL to fetch =https= pages
+on the server side.
+
+** 2. Install Quicklisp (once per machine)
+
+Skip this if =~/quicklisp/setup.lisp= already exists.
+
+#+begin_src sh
+cd /tmp
+curl -O https://beta.quicklisp.org/quicklisp.lisp
+sbcl --non-interactive \
+     --load quicklisp.lisp \
+     --eval '(quicklisp-quickstart:install)' \
+     --eval '(ql-util:without-prompting (ql:add-to-init-file))'
+rm quicklisp.lisp
+#+end_src
+
+** 3. Clone the three repos
+
+#+begin_src sh
+mkdir -p ~/SourceCode && cd ~/SourceCode
+git clone -b perf/direct-style-core https://github.com/glenneth1/parsector.git
+git clone https://github.com/parenworks/organon.git
+git clone https://github.com/parenworks/org-capture-web.git
+#+end_src
+
+If you want to push from this machine, clone with your SSH remotes instead,
+for example =git@github.com:glenneth1/parsector.git=.
+
+** 4. Test it
+
+#+begin_src sh
+cd ~/SourceCode/org-capture-web
+make test
+#+end_src
+
+The first run downloads the Quicklisp libraries (Hunchentoot, cl-who,
+Parenscript, cl-sqlite, plump, drakma and others), so it takes a few
+minutes. All tests should pass.
+
+** 5. Run it
+
+To try it by hand:
+#+begin_src sh
+make run            # http://127.0.0.1:3001/ ; Ctrl-C to stop
+#+end_src
+
+Settings (environment variables):
+| Variable   | Default          | Meaning                                                    |
+|------------+------------------+------------------------------------------------------------|
+| =PORT=     | =3001=           | Port to listen on                                          |
+| =ADDRESS=  | =127.0.0.1=      | Address to listen on; =ADDRESS== (empty) means all of them |
+| =DB=       | =org-capture.db= | SQLite database file                                       |
+| =ORG_FILE= | (none)           | Also append each saved capture to this org file            |
+
+Example: =PORT=8080 DB=~/org/capture.db ORG_FILE=~/org/inbox.org make run=
+
+Captures are always kept in the SQLite database. With =ORG_FILE= set they
+are also appended to that org file (created if missing), as Emacs
+org-capture does. If the file can't be written, the capture is still
+saved and the error goes to the log.
+
+** 6. Start it at login (systemd)
+
+#+begin_src sh
+cd ~/SourceCode/org-capture-web
+make install-service ORG_FILE=~/orgfiles/gtd/inbox.org
+#+end_src
+
+This installs a systemd user service that runs the app on
+=127.0.0.1:3001=, keeps captures in
+=~/SourceCode/org-capture-web/org-capture.db= and appends each one to
+the =ORG_FILE= you name. Leave =ORG_FILE= off to keep them only in the
+database. Run the same command again to change it, then
+=systemctl --user restart org-capture-web=.
+
+#+begin_src sh
+systemctl --user status org-capture-web     # is it running?
+journalctl --user -u org-capture-web -f     # logs
+systemctl --user restart org-capture-web    # after updating
+make uninstall-service                      # remove it
+#+end_src
+
+Check it with =curl -I http://127.0.0.1:3001/= or by opening the address in
+a browser.
+
+Then install [[*The browser extension][the browser extension]].
+
+* Windows (with WSL)
+
+The app runs inside WSL (Linux on Windows), as on =umbra=. The browser runs
+on Windows and reaches the app at =http://127.0.0.1:3001=.
+
+** 1. Install WSL with Ubuntu
+
+In PowerShell as Administrator:
+#+begin_src powershell
+wsl --install -d Ubuntu
+#+end_src
+Restart when it asks, open /Ubuntu/ from the Start menu, and create your
+Linux user.
+
+** 2. Turn on systemd in WSL
+
+The login service needs systemd. In the Ubuntu terminal:
+#+begin_src sh
+sudo tee /etc/wsl.conf >/dev/null <<'CONF'
+[boot]
+systemd=true
+CONF
+#+end_src
+Then in PowerShell:
+#+begin_src powershell
+wsl --shutdown
+#+end_src
+Open Ubuntu again. =systemctl --user status= should now work.
+
+** 3. Install the app inside WSL
+
+Follow every step of [[*Linux][Linux]] (Debian/Ubuntu packages) in the
+Ubuntu terminal, including =make install-service=.
+
+** 4. Copy the extension to Windows
+
+Browsers on Windows can't load an extension from inside WSL easily, so copy
+it to your Windows Downloads folder (replace =<you>= with your Windows user
+name):
+#+begin_src sh
+rm -rf /mnt/c/Users/<you>/Downloads/extension
+cp -r ~/SourceCode/org-capture-web/extension /mnt/c/Users/<you>/Downloads/
+#+end_src
+Then load =Downloads\extension= as described in
+[[*The browser extension][The browser extension]]. Repeat the copy after
+every update.
+
+** 5. Keep WSL running
+
+WSL can shut its Linux VM down a while after the last Ubuntu window closes,
+and the app stops with it. If captures stop working, open an Ubuntu
+terminal and the service starts again. Check from Windows by opening
+http://127.0.0.1:3001/ in the browser.
+
+* The browser extension
+
+The same =extension= folder works in Vivaldi, Chrome, Brave, Edge and
+Firefox 128 or later.
+
+** Vivaldi, Chrome, Brave, Edge
+
+1. Open =vivaldi://extensions= (or =chrome://extensions=, =brave://extensions=, =edge://extensions=).
+2. Turn on /Developer mode/ (top right).
+3. Click /Load unpacked/ and choose the =extension= folder
+   (=~/SourceCode/org-capture-web/extension= on Linux,
+   =Downloads\extension= on Windows).
+4. The /Org Capture/ card should show version 0.4.1 or later. Pin its icon to
+   the toolbar.
+5. Reload any tabs that were already open.
+
+To update, replace the folder's contents and click the reload ↻ icon on the
+card.
+
+Chrome may show a warning about =background.scripts=. That line is for
+Firefox, and the extension works normally anyway.
+
+** Firefox
+
+1. Open =about:debugging#/runtime/this-firefox=.
+2. Click /Load Temporary Add-on/ and pick =extension/manifest.json=.
+3. In =about:addons= → /Org Capture/ → /Permissions/, allow /Access your
+   data for all websites/. Without it, captures come back empty.
+
+Firefox removes temporary add-ons when it restarts. To keep it installed,
+sign it as an unlisted (private) add-on with a free addons.mozilla.org API
+key:
+#+begin_src sh
+npm install -g web-ext
+cd ~/SourceCode/org-capture-web/extension
+web-ext sign --channel=unlisted --api-key=<JWT issuer> --api-secret=<JWT secret>
+#+end_src
+Then install the =.xpi= it writes to =web-ext-artifacts/= by dragging it
+into Firefox. Get the keys at https://addons.mozilla.org/developers/addon/api/key/.
+
+** Using it
+
+| How                            | What it does                                                                            |
+|--------------------------------+-----------------------------------------------------------------------------------------|
+| Toolbar button                 | Menu: /Capture whole page/, /Capture selection/ with a template picker, /Past captures/ |
+| =Alt+Shift+O=                  | Capture the selection (or just the page link) with the default template                 |
+| =Alt+Shift+K=                  | Capture the whole page as org                                                           |
+| Right-click → /Capture to Org/ | Any template, by category, or /Whole page as Org/; on a link, uses the link             |
+
+The capture form opens with the title, URL and selection filled in, and
+shows a live org preview. /Save/ stores it; /Cancel/ closes the window.
+Saved captures are listed under /Submissions/ at
+http://127.0.0.1:3001/submissions (or /Past captures/ in the toolbar
+menu), where each one can be viewed, downloaded as =.org= or deleted.
+
+/Whole page/ keeps the page's main article (headings, paragraphs, lists,
+links, images, code, quotes, tables) and drops navigation, sidebars and
+footers.
+
+** Extension options
+
+Right-click the toolbar icon → /Options/:
+- /org-capture-web address/: =http://127.0.0.1:3001= unless you use a shared
+  server.
+- /Default template/: used by =Alt+Shift+O= and the toolbar menu (Web Link by
+  default).
+- /Popup window/: open the form in a small popup instead of a tab.
+
+Change the shortcuts at =vivaldi://extensions/shortcuts= (=chrome://extensions/shortcuts=),
+or in Firefox under =about:addons= → gear menu → /Manage Extension Shortcuts/.
+
+* One shared server for all machines
+
+1. On the always-on machine, install the app as in [[*Linux][Linux]].
+2. Make it listen on the network. The service listens only on 127.0.0.1 by
+   default, so override that:
+   #+begin_src sh
+   systemctl --user edit org-capture-web
+   #+end_src
+   and add:
+   #+begin_example
+   [Service]
+   Environment=ADDRESS=100.x.y.z
+   #+end_example
+   Use the machine's Tailscale or LAN address, or an empty value
+   (=Environment=ADDRESS==) for all interfaces. Then:
+   #+begin_src sh
+   systemctl --user restart org-capture-web
+   loginctl enable-linger "$USER"   # keep it running when you're logged out
+   #+end_src
+3. On every other machine, install only the extension and set its
+   /org-capture-web address/ to =http://that-machine:3001=.
+
+The app has no login. Only expose it on a trusted network or a private
+network such as Tailscale, never directly on the internet.
+
+* Updating
+
+#+begin_src sh
+cd ~/SourceCode/parsector       && git pull
+cd ~/SourceCode/organon         && git pull
+cd ~/SourceCode/org-capture-web && git pull
+make test
+systemctl --user restart org-capture-web
+#+end_src
+
+Then reload the extension (and on Windows, copy the =extension= folder to
+=Downloads= again first).
+
+If something behaves oddly after updating parsector, clear the compiled
+files and restart the app:
+#+begin_src sh
+rm -rf ~/.cache/common-lisp
+systemctl --user restart org-capture-web
+#+end_src
+
+* Troubleshooting
+
+| Symptom                                         | Fix                                                                                 |
+|-------------------------------------------------+-------------------------------------------------------------------------------------|
+| Toolbar button and right-click menu do nothing  | The app isn't running: check =systemctl --user status org-capture-web=, or open WSL |
+| Form opens with empty title, URL and selection  | Reload the tab; in Firefox, allow /Access your data for all websites/               |
+| Extension card shows an old version             | You loaded a different folder; remove it and /Load unpacked/ the right one          |
+| Org preview doesn't scroll or looks old         | Close the popup and open a new one (the stylesheet was cached)                      |
+| =make test= can't find =organon= or =parsector= | The repos aren't side by side in the same folder                                    |
+| Server-side page fetch fails for =https= pages  | Install =libssl-dev= / =openssl-devel=                                              |
+| Shortcut doesn't work                           | Another extension or the browser uses it; set a new one on the shortcuts page       |

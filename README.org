@@ -16,6 +16,9 @@ dates are dropped; HTML dates become org timestamps; repeaters such as
 
 * Running
 
+For a step-by-step install on Linux or Windows (WSL), the service and
+the browser extension, see [[file:INSTALL.org][INSTALL.org]].
+
 organon and [[https://github.com/fade/parsector][parsector]] (which organon
 uses) must be findable by ASDF; the Makefile looks for them in
 =../organon= and =../parsector=.
