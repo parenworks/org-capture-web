@@ -47,6 +47,31 @@ The database uses the same schema as the earlier Node version, so an
 existing =org-capture.db= keeps its submissions. Templates live in
 =src/templates.lisp= and are re-seeded into the database at start-up.
 
+* Private templates
+
+Your own templates go in =~/.config/org-capture-web/templates.lisp= (or
+the file named by =TEMPLATES_FILE=), which is read at start-up and never
+committed. It holds template plists in the same form as
+=src/templates.lisp=, plus optional category names; a template with the
+same key as a built-in one replaces it.
+
+#+begin_src lisp
+(:category "work" "Work")
+
+(:key "work-bug"
+ :label "Bug Report"
+ :category "work"
+ :description "Log a bug"
+ :fields ((:name "title" :label "Title" :type "text" :required t)
+          (:name "steps" :label "Steps" :type "textarea"))
+ :org-template "* TODO {{title}} :bug:
+{{steps}}
+")
+#+end_src
+
+Restart the app after editing it. If the file can't be read, the error
+goes to the log and only the built-in templates are used.
+
 * Run it at login
 
 #+begin_src sh

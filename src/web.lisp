@@ -5,11 +5,8 @@
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (setf (cl-who:html-mode) :html5))
 
-(defparameter +category-labels+
-  '(("gtd" . "GTD") ("general" . "General")))
-
 (defun category-label (category)
-  (or (cdr (assoc category +category-labels+ :test #'string=)) category))
+  (or (cdr (assoc category *category-labels* :test #'string=)) category))
 
 ;;; --- Form fields ---
 
@@ -50,13 +47,6 @@
 
 (defvar *org-file-lock* (bt:make-lock "org-capture-file"))
 
-(defun org-file-path (file)
-  "FILE as a pathname; a leading ~/ means the home directory."
-  (if (uiop:string-prefix-p "~/" file)
-      (merge-pathnames (uiop:parse-native-namestring (subseq file 2))
-                       (user-homedir-pathname))
-      (uiop:parse-native-namestring file)))
-
 (defun ends-with-newline-p (path)
   (with-open-file (in path :element-type '(unsigned-byte 8) :if-does-not-exist nil)
     (or (null in)
@@ -68,7 +58,7 @@
   "Append ORG-TEXT to FILE, creating it if needed, and return its path.
 Does nothing when FILE or ORG-TEXT is empty."
   (when (and (truthy file) (truthy org-text))
-    (let ((path (org-file-path file)))
+    (let ((path (expand-user-path file)))
       (bt:with-lock-held (*org-file-lock*)
         (ensure-directories-exist path)
         (let ((newline-first (not (ends-with-newline-p path))))
@@ -363,7 +353,9 @@ after it changes."
 
 (defun template->json (tpl)
   (obj "key" (getf tpl :key) "label" (getf tpl :label)
-       "category" (getf tpl :category) "description" (getf tpl :description)
+       "category" (getf tpl :category)
+       "category_label" (category-label (getf tpl :category))
+       "description" (getf tpl :description)
        "fields" (map 'vector #'field-def->json (getf tpl :fields))
        "org_template" (getf tpl :org-template)))
 
@@ -524,10 +516,13 @@ extension opened, so it falls back to /close, which the extension closes.")
 
 (defvar *acceptor* nil)
 
-(defun start (&key (port 3001) (address "127.0.0.1") (db "org-capture.db") org-file)
+(defun start (&key (port 3001) (address "127.0.0.1") (db "org-capture.db") org-file
+                templates-file)
   "Open DB and serve on ADDRESS:PORT. Use :address nil for all interfaces.
-With ORG-FILE, each saved submission is also appended to that org file."
+With ORG-FILE, each saved submission is also appended to that org file.
+TEMPLATES-FILE overrides where private templates are read from."
   (stop)
+  (setf *templates-file* templates-file)
   (open-db db)
   (setf *org-file* (and (truthy org-file) org-file))
   (setf *acceptor*
@@ -538,7 +533,10 @@ With ORG-FILE, each saved submission is also appended to that org file."
   (hunchentoot:start *acceptor*)
   (format t "~&org-capture-web running on http://~a:~d/~%" (or address "0.0.0.0") port)
   (when *org-file*
-    (format t "~&Appending captures to ~a~%" (org-file-path *org-file*)))
+    (format t "~&Appending captures to ~a~%" (expand-user-path *org-file*)))
+  (let ((file (templates-file)))
+    (when (probe-file file)
+      (format t "~&Private templates from ~a~%" file)))
   *acceptor*)
 
 (defun stop ()
@@ -548,8 +546,8 @@ With ORG-FILE, each saved submission is also appended to that org file."
   (close-db))
 
 (defun main ()
-  "Start from the command line. Reads PORT, ADDRESS, DB and ORG_FILE from the
-environment."
+  "Start from the command line. Reads PORT, ADDRESS, DB, ORG_FILE and
+TEMPLATES_FILE from the environment."
   (let ((port (uiop:getenv "PORT"))
         (address (uiop:getenv "ADDRESS"))
         (db (uiop:getenv "DB"))

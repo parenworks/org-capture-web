@@ -125,7 +125,7 @@ saved and the error goes to the log.
 
 #+begin_src sh
 cd ~/SourceCode/org-capture-web
-make install-service ORG_FILE=~/orgfiles/gtd/inbox.org
+make install-service ORG_FILE=~/org/inbox.org
 #+end_src
 
 This installs a systemd user service that runs the app on
@@ -147,9 +147,25 @@ a browser.
 
 Then install [[*The browser extension][the browser extension]].
 
+** 7. Your own templates (optional)
+
+Personal templates are kept out of the repo, in
+=~/.config/org-capture-web/templates.lisp= (or the file named by
+=TEMPLATES_FILE=). Copy that file to each machine that should have them,
+for example with =scp=:
+
+#+begin_src sh
+mkdir -p ~/.config/org-capture-web
+scp other-machine:.config/org-capture-web/templates.lisp ~/.config/org-capture-web/
+systemctl --user restart org-capture-web
+#+end_src
+
+The format is described under /Private templates/ in the README. A
+template with the same key as a built-in one replaces it.
+
 * Windows (with WSL)
 
-The app runs inside WSL (Linux on Windows), as on =umbra=. The browser runs
+The app runs inside WSL (Linux on Windows). The browser runs
 on Windows and reaches the app at =http://127.0.0.1:3001=.
 
 ** 1. Install WSL with Ubuntu

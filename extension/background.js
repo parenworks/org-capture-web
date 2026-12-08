@@ -3,7 +3,7 @@
 // pre-filled with the page title, URL and selected text or the page
 // converted to org.
 
-import { getSettings, serverUrl, CATEGORY_LABELS } from "./settings.js";
+import { getSettings, serverUrl, categoryLabel } from "./settings.js";
 
 const CONTEXTS = ["page", "selection", "link"];
 
@@ -137,7 +137,7 @@ async function buildMenus() {
       add({
         id: `cat:${category}`,
         parentId: "capture",
-        title: CATEGORY_LABELS[category] || category,
+        title: categoryLabel(templates, category),
       });
       for (const t of templates.filter((t) => t.category === category)) {
         add({ id: `tpl:${t.key}`, parentId: `cat:${category}`, title: t.label });

@@ -1,4 +1,4 @@
-import { getSettings, serverUrl, CATEGORY_LABELS } from "./settings.js";
+import { getSettings, serverUrl, categoryLabel } from "./settings.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -10,7 +10,7 @@ async function loadTemplates() {
     const categories = [...new Set(templates.map((t) => t.category))].sort();
     for (const category of categories) {
       const group = document.createElement("optgroup");
-      group.label = CATEGORY_LABELS[category] || category;
+      group.label = categoryLabel(templates, category);
       for (const t of templates.filter((t) => t.category === category)) {
         group.append(new Option(t.label, t.key));
       }

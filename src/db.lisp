@@ -53,19 +53,21 @@
 (defun open-db (path)
   "Open (creating if needed) the SQLite database at PATH and seed templates."
   (close-db)
-  (with-db
-    (setf *db* (sqlite:connect (namestring path)))
-    (dolist (sql +schema+) (sqlite:execute-non-query *db* sql))
-    (sqlite:with-transaction *db*
-      (sqlite:execute-non-query *db* "DELETE FROM templates")
-      (dolist (tpl *builtin-templates*)
-        (sqlite:execute-non-query
-         *db* "INSERT INTO templates (key, label, category, description, fields, org_template)
-               VALUES (?, ?, ?, ?, ?, ?)"
-         (getf tpl :key) (getf tpl :label) (getf tpl :category)
-         (getf tpl :description)
-         (to-json (map 'vector #'field-def->json (getf tpl :fields)))
-         (getf tpl :org-template)))))
+  (multiple-value-bind (templates category-labels) (template-definitions)
+    (setf *category-labels* category-labels)
+    (with-db
+      (setf *db* (sqlite:connect (namestring path)))
+      (dolist (sql +schema+) (sqlite:execute-non-query *db* sql))
+      (sqlite:with-transaction *db*
+        (sqlite:execute-non-query *db* "DELETE FROM templates")
+        (dolist (tpl templates)
+          (sqlite:execute-non-query
+           *db* "INSERT INTO templates (key, label, category, description, fields, org_template)
+                 VALUES (?, ?, ?, ?, ?, ?)"
+           (getf tpl :key) (getf tpl :label) (getf tpl :category)
+           (getf tpl :description)
+           (to-json (map 'vector #'field-def->json (getf tpl :fields)))
+           (getf tpl :org-template))))))
   *db*)
 
 (defun close-db ()

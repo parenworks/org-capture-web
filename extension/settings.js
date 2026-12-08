@@ -13,7 +13,14 @@ export function serverUrl(settings, path) {
   return settings.server.replace(/\/+$/, "") + path;
 }
 
-export const CATEGORY_LABELS = {
+const CATEGORY_LABELS = {
   gtd: "GTD",
   general: "General",
 };
+
+// The server sends each template's category_label, which covers categories
+// from the private templates file.
+export function categoryLabel(templates, category) {
+  const t = templates.find((t) => t.category === category);
+  return (t && t.category_label) || CATEGORY_LABELS[category] || category;
+}

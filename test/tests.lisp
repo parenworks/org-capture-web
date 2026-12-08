@@ -86,13 +86,16 @@
 
 (defvar *port* 43117)
 
+(defvar *no-templates* "/nonexistent/org-capture-web/templates.lisp"
+  "Keeps tests from reading the user's private templates file.")
+
 (defun url (path) (format nil "http://127.0.0.1:~d~a" *port* path))
 
 (test http-round-trip
   (let ((db (uiop:tmpize-pathname (uiop:merge-pathnames* "ocw-test.db" (uiop:temporary-directory)))))
     (unwind-protect
          (progn
-           (org-capture-web:start :port *port* :db db)
+           (org-capture-web:start :port *port* :db db :templates-file *no-templates*)
            (is (search "Capture Templates" (drakma:http-request (url "/"))))
            (is (eql 0 (search "<!DOCTYPE html>" (drakma:http-request (url "/")))))
            (is (search "org-preview" (drakma:http-request (url "/capture/inbox"))))
@@ -118,7 +121,8 @@
                                                             :content "{\"template_key\":\"inbox\",\"fields\":{\"title\":\"Api\"}}")
                                        :external-format :utf-8))))
                (is (search "* TODO Api" (gethash "org_text" json))))
-             (is (= 14 (length (yason:parse (flexi-streams:octets-to-string
+             (is (= (length org-capture-web:*builtin-templates*)
+                    (length (yason:parse (flexi-streams:octets-to-string
                                              (drakma:http-request (url "/api/templates"))
                                              :external-format :utf-8)))))
              (drakma:http-request (url (format nil "/submissions/~d/delete" id)) :method :post)
@@ -183,10 +187,10 @@
            (is (search (format nil "no newline~%* C~%") (uiop:read-file-string file))))
       (uiop:delete-file-if-exists file))))
 
-(test org-file-path
+(test expand-user-path
   (is (equal (merge-pathnames "org/inbox.org" (user-homedir-pathname))
-             (org-capture-web::org-file-path "~/org/inbox.org")))
-  (is (equal #p"/tmp/x.org" (org-capture-web::org-file-path "/tmp/x.org"))))
+             (org-capture-web::expand-user-path "~/org/inbox.org")))
+  (is (equal #p"/tmp/x.org" (org-capture-web::expand-user-path "/tmp/x.org"))))
 
 (test saving-appends-to-org-file
   (let ((db (temp-path "ocw-test.db"))
@@ -194,7 +198,8 @@
     (unwind-protect
          (progn
            (uiop:delete-file-if-exists file)
-           (org-capture-web:start :port *port* :db db :org-file (namestring file))
+           (org-capture-web:start :port *port* :db db :org-file (namestring file)
+                                  :templates-file *no-templates*)
            (drakma:http-request (url "/capture/inbox") :method :post
                                 :parameters '(("action" . "save") ("title" . "First")))
            (drakma:http-request (url "/capture/inbox") :method :post
@@ -206,6 +211,43 @@
              (is (search "* TODO First" text))
              (is (null (search "Not saved" text)))
              (is (search (format nil "~%* TODO From API~%") text))))
+      (org-capture-web:stop)
+      (uiop:delete-file-if-exists db)
+      (uiop:delete-file-if-exists file))))
+
+(defun template-named (key templates)
+  (find key templates :key (lambda (h) (gethash "key" h)) :test #'equal))
+
+(test private-templates
+  (let ((db (temp-path "ocw-test.db"))
+        (file (temp-path "ocw-templates.lisp")))
+    (unwind-protect
+         (progn
+           (with-open-file (out file :direction :output :if-exists :supersede)
+             (write-string "(:category \"secret\" \"Secret Stuff\")
+(:key \"secret-one\" :label \"Secret One\" :category \"secret\"
+ :fields ((:name \"title\" :label \"Title\" :type \"text\" :required t))
+ :org-template \"* {{title}}\")
+(:key \"todo\" :label \"My TODO\"
+ :fields ((:name \"title\" :label \"Title\" :type \"text\"))
+ :org-template \"* TODO {{title}}\")
+" out))
+           (org-capture-web:start :port *port* :db db :templates-file (namestring file))
+           (let ((templates (yason:parse (flexi-streams:octets-to-string
+                                          (drakma:http-request (url "/api/templates"))
+                                          :external-format :utf-8))))
+             (is (= (1+ (length org-capture-web:*builtin-templates*)) (length templates)))
+             (is (equal "Secret Stuff"
+                        (gethash "category_label" (template-named "secret-one" templates))))
+             (is (equal "My TODO" (gethash "label" (template-named "todo" templates))))
+             (is (equal "general" (gethash "category" (template-named "todo" templates)))))
+           (is (search "Secret Stuff" (drakma:http-request (url "/"))))
+           (org-capture-web:stop)
+           (with-open-file (out file :direction :output :if-exists :supersede)
+             (write-string "(:key \"broken\"" out))
+           (org-capture-web:start :port *port* :db db :templates-file (namestring file))
+           (is (= (length org-capture-web:*builtin-templates*)
+                  (length (org-capture-web::all-templates)))))
       (org-capture-web:stop)
       (uiop:delete-file-if-exists db)
       (uiop:delete-file-if-exists file))))

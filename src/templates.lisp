@@ -231,3 +231,67 @@ DEADLINE: {{deadline}}{{#recur}} +{{recur_interval}}{{recur_unit_short}}{{/recur
 
 {{content}}
 ")))
+
+;;; --- Private templates ---
+
+(defparameter +builtin-category-labels+ '(("gtd" . "GTD") ("general" . "General")))
+
+(defvar *category-labels* +builtin-category-labels+
+  "Category key to display label, including those from the templates file.")
+
+(defvar *templates-file* nil
+  "Private templates file. NIL means $TEMPLATES_FILE, or else
+~/.config/org-capture-web/templates.lisp.")
+
+(defun expand-user-path (file)
+  "FILE as a pathname; a leading ~/ means the home directory."
+  (if (uiop:string-prefix-p "~/" file)
+      (merge-pathnames (uiop:parse-native-namestring (subseq file 2))
+                       (user-homedir-pathname))
+      (uiop:parse-native-namestring file)))
+
+(defun templates-file ()
+  (let ((file (or *templates-file* (uiop:getenv "TEMPLATES_FILE"))))
+    (if (and file (plusp (length file)))
+        (expand-user-path file)
+        (uiop:xdg-config-home "org-capture-web/templates.lisp"))))
+
+(defun read-templates-file (file)
+  "Read FILE: (:category KEY LABEL) forms and template plists like those in
+*BUILTIN-TEMPLATES*. Returns the templates and the category labels."
+  (let ((*read-eval* nil)
+        (*package* (find-package '#:org-capture-web))
+        (templates '())
+        (category-labels '()))
+    (with-open-file (in file :external-format :utf-8)
+      (loop for form = (read in nil in)
+            until (eq form in)
+            do (cond ((and (consp form) (eq (first form) :category))
+                      (destructuring-bind (key label) (rest form)
+                        (push (cons key label) category-labels)))
+                     ((and (consp form) (stringp (getf form :key))
+                           (stringp (getf form :org-template)))
+                      (push (list* :category (or (getf form :category) "general")
+                                   :description (or (getf form :description) "")
+                                   form)
+                            templates))
+                     (t (error "not a template or category: ~s" form)))))
+    (values (nreverse templates) (nreverse category-labels))))
+
+(defun template-definitions ()
+  "The built-in templates plus those in the private templates file, which
+replace built-ins with the same key. The second value is the category labels."
+  (let ((file (templates-file))
+        (private '())
+        (category-labels '()))
+    (when (probe-file file)
+      (handler-case
+          (multiple-value-setq (private category-labels) (read-templates-file file))
+        (error (e)
+          (format *error-output* "~&Ignoring templates file ~a: ~a~%" file e))))
+    (values (append (remove-if (lambda (tpl)
+                                 (find (getf tpl :key) private
+                                       :key (lambda (p) (getf p :key)) :test #'string=))
+                               *builtin-templates*)
+                    private)
+            (append category-labels +builtin-category-labels+))))
