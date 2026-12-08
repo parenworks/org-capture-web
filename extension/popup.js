@@ -32,6 +32,11 @@ $("page").addEventListener("click", () => send({ type: "page" }));
 $("selection").addEventListener("click", () =>
   send({ type: "selection", template: $("template").value })
 );
+$("history").addEventListener("click", async (event) => {
+  event.preventDefault();
+  await chrome.tabs.create({ url: serverUrl(await getSettings(), "/submissions") });
+  window.close();
+});
 $("options").addEventListener("click", (event) => {
   event.preventDefault();
   chrome.runtime.openOptionsPage();

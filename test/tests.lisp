@@ -163,3 +163,49 @@
              (is (search "window.close()" body))))
       (org-capture-web:stop)
       (uiop:delete-file-if-exists db))))
+
+(defun temp-path (name)
+  (uiop:tmpize-pathname (uiop:merge-pathnames* name (uiop:temporary-directory))))
+
+(test append-to-org-file
+  (let ((file (temp-path "ocw-append.org")))
+    (unwind-protect
+         (progn
+           (uiop:delete-file-if-exists file)
+           (is (null (org-capture-web::append-to-org-file "* A" nil)))
+           (is (null (org-capture-web::append-to-org-file "" (namestring file))))
+           (org-capture-web::append-to-org-file "* A" (namestring file))
+           (org-capture-web::append-to-org-file (format nil "* B~%body~%") (namestring file))
+           (is (equal (format nil "* A~%* B~%body~%") (uiop:read-file-string file)))
+           (with-open-file (out file :direction :output :if-exists :append)
+             (write-string "no newline" out))
+           (org-capture-web::append-to-org-file "* C" (namestring file))
+           (is (search (format nil "no newline~%* C~%") (uiop:read-file-string file))))
+      (uiop:delete-file-if-exists file))))
+
+(test org-file-path
+  (is (equal (merge-pathnames "org/inbox.org" (user-homedir-pathname))
+             (org-capture-web::org-file-path "~/org/inbox.org")))
+  (is (equal #p"/tmp/x.org" (org-capture-web::org-file-path "/tmp/x.org"))))
+
+(test saving-appends-to-org-file
+  (let ((db (temp-path "ocw-test.db"))
+        (file (temp-path "ocw-inbox.org")))
+    (unwind-protect
+         (progn
+           (uiop:delete-file-if-exists file)
+           (org-capture-web:start :port *port* :db db :org-file (namestring file))
+           (drakma:http-request (url "/capture/inbox") :method :post
+                                :parameters '(("action" . "save") ("title" . "First")))
+           (drakma:http-request (url "/capture/inbox") :method :post
+                                :parameters '(("action" . "preview") ("title" . "Not saved")))
+           (drakma:http-request (url "/api/submissions") :method :post
+                                :content-type "application/json"
+                                :content "{\"template_type\":\"inbox\",\"org_text\":\"* TODO From API\"}")
+           (let ((text (uiop:read-file-string file)))
+             (is (search "* TODO First" text))
+             (is (null (search "Not saved" text)))
+             (is (search (format nil "~%* TODO From API~%") text))))
+      (org-capture-web:stop)
+      (uiop:delete-file-if-exists db)
+      (uiop:delete-file-if-exists file))))

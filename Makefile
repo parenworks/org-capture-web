@@ -19,9 +19,12 @@ test:
 	  --eval '(uiop:quit (if (uiop:symbol-call :org-capture-web-tests :run-tests) 0 1))'
 
 # Run at login as a systemd user service on 127.0.0.1:3001.
+# make install-service ORG_FILE=~/org/inbox.org also appends each capture there.
+ORG_FILE ?=
 install-service:
 	mkdir -p ~/.config/systemd/user
-	sed "s|@DIR@|$(CURDIR)|g" contrib/org-capture-web.service > ~/.config/systemd/user/org-capture-web.service
+	sed -e "s|@DIR@|$(CURDIR)|g" -e "s|@ORG_FILE@|$(ORG_FILE)|g" \
+	  contrib/org-capture-web.service > ~/.config/systemd/user/org-capture-web.service
 	systemctl --user daemon-reload
 	systemctl --user enable --now org-capture-web
 

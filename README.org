@@ -2,8 +2,10 @@
 
 A small web app for capturing org-mode entries from templates. Pick a
 template, fill in the form, watch the org preview update, and save the
-entry. Saved entries can be listed, viewed, downloaded as =.org= and
-deleted.
+entry. Saved entries are kept in SQLite and can be listed (/Submissions/,
+=/submissions=), viewed, downloaded as =.org= and deleted. With
+=ORG_FILE= set, each saved entry is also appended to that org file, as
+Emacs org-capture does.
 
 Written in Common Lisp: Hunchentoot serves server-rendered pages
 (cl-who), a little Parenscript drives the live preview, SQLite stores
@@ -23,13 +25,18 @@ make run            # http://127.0.0.1:3001/
 PORT=8080 make run
 ADDRESS= make run   # listen on all interfaces (there is no login)
 DB=~/org/capture.db make run
+ORG_FILE=~/org/inbox.org make run   # also append each capture to this file
 #+end_src
+
+The org file and its directories are created if missing; a leading =~/=
+means the home directory. If the file can't be written the capture is
+still saved in the database and the error goes to the log.
 
 From a REPL:
 
 #+begin_src lisp
 (ql:quickload :org-capture-web)
-(org-capture-web:start :port 3001 :db "org-capture.db")
+(org-capture-web:start :port 3001 :db "org-capture.db" :org-file "~/org/inbox.org")
 (org-capture-web:stop)
 #+end_src
 
@@ -41,6 +48,7 @@ existing =org-capture.db= keeps its submissions. Templates live in
 
 #+begin_src sh
 make install-service      # systemd user service on 127.0.0.1:3001
+make install-service ORG_FILE=~/org/inbox.org   # and append captures to it
 systemctl --user status org-capture-web
 journalctl --user -u org-capture-web
 make uninstall-service
@@ -63,7 +71,8 @@ Chromium browsers and in Firefox 128 or later.
   under the add-on's /Permissions/ tab in =about:addons=.
 
 - Toolbar button :: a small menu: /Capture whole page/, or /Capture
-  selection/ with a template picker
+  selection/ with a template picker, and /Past captures/, which opens
+  the list of saved captures
 - =Alt+Shift+O= :: capture the selection (or just the link) with the
   default template (Web Link unless changed)
 - =Alt+Shift+K= :: capture the whole page as org
